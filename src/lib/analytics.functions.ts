@@ -3,6 +3,7 @@
 // after RBAC has been verified server-side (requirePermission('analytics.read')).
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
+import { exactReportCount } from './reports/exact-count'
 
 // ---------- Types (plain DTOs — no rich objects across RPC) ----------
 export interface ExecutiveKpis {
@@ -185,18 +186,12 @@ export const getInventoryHealth = createServerFn({ method: 'GET' }).handler(asyn
     sb.from('inv_stock_batches').select('id', { count: 'exact', head: true }).eq('organization_id', org).lte('qty_on_hand', 0),
   ])
   // Never present a failed count as a real zero in reports.
-  function exactCount(result: { count: number | null; error: unknown }): number {
-    if (result.error || result.count === null || !Number.isSafeInteger(result.count) || result.count < 0) {
-      throw new Error('Inventory count unavailable')
-    }
-    return result.count
-  }
   return {
-    low_stock: exactCount(low),
-    expiring_30d: exactCount(exp30),
-    expiring_90d: exactCount(exp90),
-    total_batches: exactCount(total),
-    out_of_stock: exactCount(oos),
+    low_stock: exactReportCount(low),
+    expiring_30d: exactReportCount(exp30),
+    expiring_90d: exactReportCount(exp90),
+    total_batches: exactReportCount(total),
+    out_of_stock: exactReportCount(oos),
   }
 })
 
