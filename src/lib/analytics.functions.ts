@@ -184,12 +184,19 @@ export const getInventoryHealth = createServerFn({ method: 'GET' }).handler(asyn
     sb.from('inv_stock_batches').select('id', { count: 'exact', head: true }).eq('organization_id', org),
     sb.from('inv_stock_batches').select('id', { count: 'exact', head: true }).eq('organization_id', org).lte('qty_on_hand', 0),
   ])
+  // Never present a failed count as a real zero in reports.
+  function exactCount(result: { count: number | null; error: unknown }): number {
+    if (result.error || result.count === null || !Number.isSafeInteger(result.count) || result.count < 0) {
+      throw new Error('Inventory count unavailable')
+    }
+    return result.count
+  }
   return {
-    low_stock: low.count ?? 0,
-    expiring_30d: exp30.count ?? 0,
-    expiring_90d: exp90.count ?? 0,
-    total_batches: total.count ?? 0,
-    out_of_stock: oos.count ?? 0,
+    low_stock: exactCount(low),
+    expiring_30d: exactCount(exp30),
+    expiring_90d: exactCount(exp90),
+    total_batches: exactCount(total),
+    out_of_stock: exactCount(oos),
   }
 })
 
